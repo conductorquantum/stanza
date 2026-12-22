@@ -6,11 +6,7 @@ Install: pip install jupyter_bokeh
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
-
-from bokeh.plotting import output_notebook
-from IPython.display import display
-from jupyter_bokeh.widgets import BokehModel  # type: ignore[import-untyped]
+from typing import Any
 
 from stanza.plotter.backends.utils import (
     PlotState,
@@ -19,19 +15,36 @@ from stanza.plotter.backends.utils import (
     prepare_heatmap_data,
 )
 
-if TYPE_CHECKING:
-    pass
-
 
 class InlineBackend:
     """Display live-updating plots directly in notebook cells."""
 
     def __init__(self) -> None:
+        try:
+            from IPython.display import display
+            from jupyter_bokeh.widgets import BokehModel  # type: ignore[import-untyped]
+        except ModuleNotFoundError as exc:
+            if exc.name not in {
+                "IPython",
+                "IPython.display",
+                "jupyter_bokeh",
+                "jupyter_bokeh.widgets",
+            }:
+                raise
+            raise ImportError(
+                "Inline plotting requires notebook dependencies. "
+                "Install with pip install 'cq-stanza[notebook]'."
+            ) from exc
+
+        self._display = display
+        self._bokeh_model = BokehModel
         self._plots: dict[str, PlotState] = {}
         self._displayed: set[str] = set()
 
     def start(self) -> None:
         """Initialize Bokeh notebook output."""
+        from bokeh.plotting import output_notebook
+
         output_notebook()
 
     def stop(self) -> None:
@@ -89,5 +102,5 @@ class InlineBackend:
             plot.spec.mapper.high = plot.spec.value_max
 
         if name not in self._displayed:
-            display(BokehModel(plot.figure))
+            self._display(self._bokeh_model(plot.figure))
             self._displayed.add(name)

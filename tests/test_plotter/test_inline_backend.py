@@ -1,5 +1,8 @@
 """Tests for InlineBackend."""
 
+import subprocess
+import sys
+from textwrap import dedent
 from unittest.mock import Mock, patch
 
 import pytest
@@ -9,15 +12,39 @@ from stanza.plotter.backends.inline import InlineBackend
 from stanza.plotter.backends.utils import PlotSpec, PlotState
 
 
+def test_core_imports_without_notebook_dependencies():
+    """Start fresh because conftest imports Device before these tests run."""
+    code = dedent(
+        """
+        import sys
+
+        sys.modules["IPython"] = None
+        sys.modules["jupyter_bokeh"] = None
+
+        from stanza.device import Device
+        from stanza.logger.data_logger import DataLogger
+        from stanza.plotter.backends.server import ServerBackend
+        """
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)
+
+
+@pytest.mark.parametrize("missing", ["IPython.display", "jupyter_bokeh.widgets"])
+def test_inline_backend_explains_missing_notebook_extra(monkeypatch, missing):
+    monkeypatch.setitem(sys.modules, missing, None)
+    with pytest.raises(ImportError, match=r"cq-stanza\[notebook\]"):
+        InlineBackend()
+
+
 @pytest.fixture
 def mock_bokeh():
     """Mock bokeh and jupyter imports."""
     with (
-        patch("stanza.plotter.backends.inline.output_notebook") as mock_output,
-        patch("stanza.plotter.backends.inline.display") as mock_display,
+        patch("bokeh.plotting.output_notebook") as mock_output,
+        patch("IPython.display.display") as mock_display,
         patch("stanza.plotter.backends.inline.make_line_plot") as mock_make_line,
         patch("stanza.plotter.backends.inline.make_heatmap_plot") as mock_make_heatmap,
-        patch("stanza.plotter.backends.inline.BokehModel") as mock_bokeh_model,
+        patch("jupyter_bokeh.widgets.BokehModel") as mock_bokeh_model,
     ):
         mock_fig = Mock()
         mock_source = Mock(spec=ColumnDataSource)
