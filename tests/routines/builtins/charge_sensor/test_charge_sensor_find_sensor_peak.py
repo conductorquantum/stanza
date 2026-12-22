@@ -127,6 +127,26 @@ def test_calculate_local_slope_window_validation():
         calculate_local_slope(voltages, currents, target_voltage, window_points=5)
 
 
+@pytest.mark.parametrize("target", [-0.001, 0.011, np.nan, np.inf, -np.inf])
+def test_calculate_local_slope_rejects_target_outside_sweep(target):
+    voltages = np.linspace(0.0, 0.01, 11)
+    with pytest.raises(RoutineError, match="Target voltage"):
+        calculate_local_slope(voltages, 2e-6 * voltages, target)
+
+
+@pytest.mark.parametrize("voltages", [np.array([]), np.array([0.0, np.nan, 0.01])])
+def test_calculate_local_slope_rejects_invalid_sweep(voltages):
+    with pytest.raises(RoutineError, match="Sweep voltages"):
+        calculate_local_slope(voltages, 2e-6 * voltages, 0.005)
+
+
+@pytest.mark.parametrize("target", [0.0, 0.0045, 0.01])
+def test_calculate_local_slope_accepts_descending_sweep(target):
+    voltages = np.linspace(0.01, 0.0, 11)
+    slope = calculate_local_slope(voltages, -2e-6 * voltages, target)
+    assert slope == pytest.approx(-2e-6)
+
+
 def test_calculate_voltage_noise_near_zero_slope():
     """Provide tiny slopes to calculate_voltage_noise and confirm it guards against division-by-zero."""
     current_std = 1e-10
