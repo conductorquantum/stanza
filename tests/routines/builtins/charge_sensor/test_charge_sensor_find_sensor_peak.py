@@ -127,6 +127,40 @@ def test_calculate_local_slope_window_validation():
         calculate_local_slope(voltages, currents, target_voltage, window_points=5)
 
 
+@pytest.mark.parametrize("target", [-0.001, 0.011, np.nan, np.inf, -np.inf])
+def test_calculate_local_slope_rejects_target_outside_sweep(target):
+    voltages = np.linspace(0.0, 0.01, 11)
+    with pytest.raises(RoutineError, match="Target voltage"):
+        calculate_local_slope(voltages, 2e-6 * voltages, target)
+
+
+@pytest.mark.parametrize("voltages", [np.array([]), np.array([0.0, np.nan, 0.01])])
+def test_calculate_local_slope_rejects_invalid_sweep(voltages):
+    with pytest.raises(RoutineError, match="Sweep voltages"):
+        calculate_local_slope(voltages, 2e-6 * voltages, 0.005)
+
+
+@pytest.mark.filterwarnings("ignore:Polyfit may be poorly conditioned")
+def test_calculate_local_slope_requires_voltage_span_in_fit_window():
+    # The last point changes the full sweep range but lies outside the local fit.
+    voltages = np.array([0.005] * 6 + [0.01])
+    with pytest.raises(RoutineError, match="distinct voltages"):
+        calculate_local_slope(voltages, 1e-8 + 2e-6 * voltages, 0.005)
+
+
+def test_calculate_local_slope_allows_repeated_samples():
+    voltages = np.array([0.004, 0.005, 0.005, 0.006])
+    currents = 1e-8 + 2e-6 * voltages
+    assert calculate_local_slope(voltages, currents, 0.005) == pytest.approx(2e-6)
+
+
+@pytest.mark.parametrize("target", [0.0, 0.0045, 0.01])
+def test_calculate_local_slope_accepts_descending_sweep(target):
+    voltages = np.linspace(0.01, 0.0, 11)
+    slope = calculate_local_slope(voltages, -2e-6 * voltages, target)
+    assert slope == pytest.approx(-2e-6)
+
+
 def test_calculate_voltage_noise_near_zero_slope():
     """Provide tiny slopes to calculate_voltage_noise and confirm it guards against division-by-zero."""
     current_std = 1e-10

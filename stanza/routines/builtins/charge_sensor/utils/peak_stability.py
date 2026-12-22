@@ -34,8 +34,8 @@ def calculate_local_slope(
     """
     Calculate local dI/dV slope around a target voltage using linear regression.
 
-    Performs a local linear fit to the I-V data around the specified voltage
-    to estimate the gradient (dI/dV) at that point.
+    Fits the I-V data around the sample nearest to the target voltage.
+    The target can fall between samples within the sweep range.
 
     Args:
         voltages: Voltage array from sweep (V)
@@ -47,8 +47,20 @@ def calculate_local_slope(
         Local slope dI/dV at target voltage (A/V)
 
     Raises:
-        RoutineError: If target voltage is not in the voltage array or fit fails
+        RoutineError: If the sweep is empty or contains non-finite voltages,
+            the target is outside the sweep or non-finite, the fit window
+            lacks two distinct voltages, or the fit fails.
     """
+    if voltages.size == 0 or not np.all(np.isfinite(voltages)):
+        raise RoutineError("Sweep voltages must be non-empty and finite.")
+
+    low, high = np.min(voltages), np.max(voltages)
+    if not low <= target_voltage <= high:
+        raise RoutineError(
+            f"Target voltage {target_voltage}V must be within the sweep range "
+            f"[{low}, {high}]V."
+        )
+
     idx = int(np.argmin(np.abs(voltages - target_voltage)))
 
     start_idx = max(0, idx - window_points)
@@ -61,6 +73,10 @@ def calculate_local_slope(
         raise RoutineError(
             f"Insufficient points for local slope calculation at voltage {target_voltage}V. "
             f"Only {len(v_window)} points available."
+        )
+    if np.all(v_window == v_window[0]):
+        raise RoutineError(
+            "Local slope calculation requires at least two distinct voltages."
         )
 
     try:
