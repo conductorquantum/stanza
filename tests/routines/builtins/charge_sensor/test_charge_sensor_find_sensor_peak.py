@@ -140,6 +140,20 @@ def test_calculate_local_slope_rejects_invalid_sweep(voltages):
         calculate_local_slope(voltages, 2e-6 * voltages, 0.005)
 
 
+@pytest.mark.filterwarnings("ignore:Polyfit may be poorly conditioned")
+def test_calculate_local_slope_requires_voltage_span_in_fit_window():
+    # The last point changes the full sweep range but lies outside the local fit.
+    voltages = np.array([0.005] * 6 + [0.01])
+    with pytest.raises(RoutineError, match="distinct voltages"):
+        calculate_local_slope(voltages, 1e-8 + 2e-6 * voltages, 0.005)
+
+
+def test_calculate_local_slope_allows_repeated_samples():
+    voltages = np.array([0.004, 0.005, 0.005, 0.006])
+    currents = 1e-8 + 2e-6 * voltages
+    assert calculate_local_slope(voltages, currents, 0.005) == pytest.approx(2e-6)
+
+
 @pytest.mark.parametrize("target", [0.0, 0.0045, 0.01])
 def test_calculate_local_slope_accepts_descending_sweep(target):
     voltages = np.linspace(0.01, 0.0, 11)

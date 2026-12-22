@@ -48,7 +48,8 @@ def calculate_local_slope(
 
     Raises:
         RoutineError: If the sweep is empty or contains non-finite voltages,
-            the target is outside the sweep or non-finite, or the fit fails.
+            the target is outside the sweep or non-finite, the fit window
+            lacks two distinct voltages, or the fit fails.
     """
     if voltages.size == 0 or not np.all(np.isfinite(voltages)):
         raise RoutineError("Sweep voltages must be non-empty and finite.")
@@ -72,6 +73,10 @@ def calculate_local_slope(
         raise RoutineError(
             f"Insufficient points for local slope calculation at voltage {target_voltage}V. "
             f"Only {len(v_window)} points available."
+        )
+    if np.all(v_window == v_window[0]):
+        raise RoutineError(
+            "Local slope calculation requires at least two distinct voltages."
         )
 
     try:
